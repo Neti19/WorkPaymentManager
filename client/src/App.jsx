@@ -298,8 +298,12 @@ function Calendar() {
                 const type = getProjectType(work);
 
                 return (
-                  <div className="deadline-project" key={work._id}>
-                    <h3>{work.name}</h3>
+                  <div className={`deadline-project ${type}`} key={work._id}>
+                    <h3>
+                      <Link className="deadline-link" to={`/works/${work._id}`}>
+                        {work.name} <ExternalLink size={13} />
+                      </Link>
+                    </h3>
 
                     <p>
                       Customer: {work.customer?.name || 'Unknown'}
@@ -309,15 +313,20 @@ function Calendar() {
                       Deadline: {formatDate(work.expectedCompletionDate)}
                     </p>
 
-                    <span className={`deadline-status ${type}`}>
-                      {type === 'overdue'
-                        ? 'Overdue'
-                        : type === 'upcoming'
-                          ? 'Upcoming'
-                          : type === 'completed'
-                            ? 'Completed'
-                            : 'Scheduled'}
-                    </span>
+                    <div className="deadline-row">
+                      <span className={`deadline-status ${type}`}>
+                        {type === 'overdue'
+                          ? 'Overdue'
+                          : type === 'upcoming'
+                            ? 'Upcoming'
+                            : type === 'completed'
+                              ? 'Completed'
+                              : 'Scheduled'}
+                      </span>
+                      <Link className="deadline-open" to={`/works/${work._id}`}>
+                        Open work <ChevronRight size={14} />
+                      </Link>
+                    </div>
                   </div>
                 );
               })}
@@ -325,6 +334,34 @@ function Calendar() {
           )}
         </section>
       </div>
+
+      <section className="overdue-section upcoming-section">
+        <h2>Upcoming Deadlines <small>(next 7 days)</small></h2>
+
+        {upcomingWorks.length === 0 ? (
+          <p className="no-projects">Nothing due in the next 7 days.</p>
+        ) : (
+          <div className="deadline-project-list">
+            {upcomingWorks.map((work) => (
+              <div className="deadline-project upcoming" key={work._id}>
+                <h3>
+                  <Link className="deadline-link" to={`/works/${work._id}`}>
+                    {work.name} <ExternalLink size={13} />
+                  </Link>
+                </h3>
+                <p>Customer: {work.customer?.name || 'Unknown'}</p>
+                <p>Due: {formatDate(work.expectedCompletionDate)}</p>
+                <div className="deadline-row">
+                  <span className="deadline-status upcoming">Upcoming</span>
+                  <Link className="deadline-open" to={`/works/${work._id}`}>
+                    Open work <ChevronRight size={14} />
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className="overdue-section">
         <h2>Overdue Projects</h2>
@@ -334,11 +371,20 @@ function Calendar() {
         ) : (
           <div className="deadline-project-list">
             {overdueWorks.map((work) => (
-              <div className="deadline-project" key={work._id}>
-                <h3>{work.name}</h3>
+              <div className="deadline-project overdue" key={work._id}>
+                <h3>
+                  <Link className="deadline-link" to={`/works/${work._id}`}>
+                    {work.name} <ExternalLink size={13} />
+                  </Link>
+                </h3>
                 <p>Customer: {work.customer?.name || 'Unknown'}</p>
                 <p>Due: {formatDate(work.expectedCompletionDate)}</p>
-                <span className="deadline-status overdue">Overdue</span>
+                <div className="deadline-row">
+                  <span className="deadline-status overdue">Overdue</span>
+                  <Link className="deadline-open" to={`/works/${work._id}`}>
+                    Open work <ChevronRight size={14} />
+                  </Link>
+                </div>
               </div>
             ))}
           </div>
@@ -1107,6 +1153,8 @@ New work</Link>}/>
 function WorkDetails(){
   const [editing, setEditing] = useState(false);
 const [saving, setSaving] = useState(false);
+const [tab, setTab] = useState('payments');
+const [copied, setCopied] = useState('');
 
 const [editForm, setEditForm] = useState({
   customer: '',
@@ -1192,7 +1240,9 @@ async function saveWork(e) {
     setSaving(false);
   }
 }
-async function shareLink(){try{const d=await api(`/works/${id}/share`,{method:'POST'});setShare(d.shareUrl);await navigator.clipboard.writeText(d.shareUrl)}catch(e){setErr(e.message)}}async function disable(){await api(`/works/${id}/share/disable`,{method:'POST'});setShare('');load()}return <>
+async function shareLink(){try{const d=await api(`/works/${id}/share`,{method:'POST'});setShare(d.shareUrl);await copyText(d.shareUrl,'page');load()}catch(e){setErr(e.message)}}
+async function copyText(t,k){try{await navigator.clipboard.writeText(t);setCopied(k);setTimeout(()=>setCopied(''),1800)}catch(e){}}
+const pageUrl=share||(w.shareEnabled&&w.shareToken?`${window.location.origin}/status/${w.shareToken}`:'');async function disable(){await api(`/works/${id}/share/disable`,{method:'POST'});setShare('');load()}return <>
 <PageHead
   eyebrow="WORK DETAILS"
   title={w.name}
@@ -1341,62 +1391,48 @@ async function shareLink(){try{const d=await api(`/works/${id}/share`,{method:'P
 
   </form>
 )}
-  <div className="detail-stats"><div><small>PROJECT VALUE</small><b>{money(w.totalAmount)}</b></div><div><small>TOTAL RECEIVED</small><b className="positive">{money(w.totalReceived)}</b></div><div><small>REMAINING</small><b className="remaining">{money(w.remainingAmount)}</b></div><div><small>STATUS</small><Status value={w.status}/></div></div><div className="two-col"><div className="section-card"><div className="section-head"><div><h2>Record a payment</h2><p className="muted">Add an advance or additional payment</p></div><Wallet/></div><form className="stack-form" onSubmit={addPayment}><label>Payment type<select value={payment.type} onChange={e=>setPayment({...payment,type:e.target.value})}><option>Advance</option><option>Additional</option></select></label><label>Payment date<input type="date" value={payment.date} onChange={e=>setPayment({...payment,date:e.target.value})}/></label><label>Amount (₹)<input type="number" required min="0.01" step="0.01" value={payment.amount} onChange={e=>setPayment({...payment,amount:e.target.value})}/></label><label>Description<textarea rows="2" value={payment.description} onChange={e=>setPayment({...payment,description:e.target.value})} placeholder="Optional note"/></label><button className="btn primary">Save payment</button></form><div className="subsection"><h3>Payment history</h3>{w.payments?.length?w.payments.slice().reverse().map(p=><div className="payment-row" key={p._id}><div><b>{p.type}</b><small>{date(p.date)} {p.description&&`· ${p.description}`}</small></div><strong>{money(p.amount)}</strong><button className="icon-btn danger-text" onClick={async()=>{if(confirm('Delete this payment?')){await api(`/works/${id}/payments/${p._id}`,{method:'DELETE'});load()}}}><Trash2 size={15}/></button></div>):<div className="empty compact">No payments recorded.</div>}</div></div><div className="section-card"><div className="section-head">
+  <div className="detail-stats"><div><small>PROJECT VALUE</small><b>{money(w.totalAmount)}</b></div><div><small>TOTAL RECEIVED</small><b className="positive">{money(w.totalReceived)}</b></div><div><small>REMAINING</small><b className="remaining">{money(w.remainingAmount)}</b></div><div><small>STATUS</small><Status value={w.status}/></div></div><div className="detail-tabs" role="tablist">
+  <button type="button" role="tab" aria-selected={tab==='payments'} className={`detail-tab ${tab==='payments'?'active':''}`} onClick={()=>setTab('payments')}><Wallet size={17}/><span><b>Payment</b><small>{w.payments?.length||0} records · {money(w.totalReceived)}</small></span></button>
+  <button type="button" role="tab" aria-selected={tab==='progress'} className={`detail-tab ${tab==='progress'?'active':''}`} onClick={()=>setTab('progress')}><ChartNoAxesCombined size={17}/><span><b>Work Details</b><small>{w.status} · {w.updates?.length||0} updates</small></span></button>
+</div>
+{tab==='payments'&&<div className="tab-panel"><div className="section-card"><div className="section-head"><div><h2>Record a payment</h2><p className="muted">Add an advance or additional payment</p></div><Wallet/></div><form className="stack-form" onSubmit={addPayment}><label>Payment type<select value={payment.type} onChange={e=>setPayment({...payment,type:e.target.value})}><option>Advance</option><option>Additional</option></select></label><label>Payment date<input type="date" value={payment.date} onChange={e=>setPayment({...payment,date:e.target.value})}/></label><label>Amount (₹)<input type="number" required min="0.01" step="0.01" value={payment.amount} onChange={e=>setPayment({...payment,amount:e.target.value})}/></label><label>Description<textarea rows="2" value={payment.description} onChange={e=>setPayment({...payment,description:e.target.value})} placeholder="Optional note"/></label><button className="btn primary">Save payment</button></form><div className="subsection"><h3>Payment history</h3>{w.payments?.length?w.payments.slice().reverse().map(p=><div className="payment-row" key={p._id}><div><b>{p.type}</b><small>{date(p.date)} {p.description&&`· ${p.description}`}</small></div><strong>{money(p.amount)}</strong><button className="icon-btn danger-text" onClick={async()=>{if(confirm('Delete this payment?')){await api(`/works/${id}/payments/${p._id}`,{method:'DELETE'});load()}}}><Trash2 size={15}/></button></div>):<div className="empty compact">No payments recorded.</div>}</div></div></div>}
+{tab==='progress'&&<div className="tab-panel"><div className="section-card"><div className="section-head">
   <div><h2>Work progress</h2><p className="muted">Keep the customer status up to date</p></div><ChartNoAxesCombined/></div><form className="stack-form" onSubmit={updateProgress}><label>Status<select value={progress.status} onChange={e=>setProgress({...progress,status:e.target.value})}><option>Pending</option><option>In Progress</option><option>Completed</option></select></label><label>Completed work<textarea rows="4" value={progress.completed} onChange={e=>setProgress({...progress,completed:e.target.value})}/></label><label>Remaining work<textarea rows="4" value={progress.remaining} onChange={e=>setProgress({...progress,remaining:e.target.value})}/></label><button className="btn primary">Update progress</button></form>
   
-<div className="subsection">
-  <h3>Project video for customer</h3>
+</div><div className="section-card history-card"><h2>Progress history</h2>{w.updates?.length?w.updates.slice().reverse().map(u=><div className="history-row" key={u._id}><div className="history-dot"/><div><div className="history-top"><b>{date(u.date)}</b><Status value={u.status}/></div><p><b>Completed:</b> {u.completed||'—'}</p><p><b>Remaining:</b> {u.remaining||'—'}</p></div></div>):<p className="muted">No progress updates yet.</p>}</div></div>}
 
-  <p className="muted small-text">
-    Paste the Google Drive video link. Your customer can watch it
-    from their existing status page.
-  </p>
-
-  <form className="stack-form" onSubmit={saveVideoLink}>
-    <label>
-      Google Drive video link
-
-      <input
-        type="url"
-        placeholder="https://drive.google.com/file/d/..."
-        value={w.videoUrl || ''}
-        onChange={e =>
-          setW(current => ({
-            ...current,
-            videoUrl: e.target.value
-          }))
-        }
-      />
-    </label>
-
-    <div className="form-actions">
-      <button type="submit" className="btn primary">
-        <ExternalLink size={16} />
-        Save Video Link
-      </button>
-
-      {w.videoUrl && (
-        <button
-          type="button"
-          className="btn ghost"
-          onClick={() => {
-            setW(current => ({ ...current, videoUrl: '' }));
-          }}
-        >
-          Clear
-        </button>
-      )}
+<div className="quick-links-bar">
+  <div className="quick-links-title"><ExternalLink size={17}/><div><b>Quick links</b><small>Share this work with your customer</small></div></div>
+  <div className="quick-links-grid">
+    <div className="quick-link-card">
+      <div className="quick-link-icon video"><Video size={18}/></div>
+      <div className="quick-link-body">
+        <b>Drive video link</b>
+        <input type="url" placeholder="https://drive.google.com/file/d/..." value={w.videoUrl||''} onChange={e=>setW(cur=>({...cur,videoUrl:e.target.value}))}/>
+        <div className="quick-actions">
+          <button type="button" className="btn soft" onClick={saveVideoLink}>Save</button>
+          {w.videoUrl&&<a className="btn ghost" href={w.videoUrl} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Open</a>}
+          {w.videoUrl&&<button type="button" className="btn ghost" onClick={()=>copyText(w.videoUrl,'video')}><Copy size={14}/> {copied==='video'?'Copied':'Copy'}</button>}
+        </div>
+      </div>
     </div>
-  </form>
-
-  {w.videoUrl && (
-    <p className="muted small-text">
-      A video link is currently saved in this form.
-      Click Save Video Link to update it.
-    </p>
-  )}
+    <div className="quick-link-card">
+      <div className="quick-link-icon page"><QrCode size={18}/></div>
+      <div className="quick-link-body">
+        <b>Customer status page</b>
+        {pageUrl?<div className="share-url">{pageUrl}</div>:<small className="muted">No page generated yet. Generate a private link customers can open.</small>}
+        <div className="quick-actions">
+          {pageUrl?<>
+            <a className="btn soft" href={pageUrl} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Open page</a>
+            <button type="button" className="btn ghost" onClick={()=>copyText(pageUrl,'page')}><Copy size={14}/> {copied==='page'?'Copied':'Copy'}</button>
+            <button type="button" className="btn ghost" onClick={disable}>Disable</button>
+          </>:<button type="button" className="btn primary" onClick={shareLink}><Plus size={14}/> Generate page link</button>}
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
-<div className="subsection"><h3>Customer status link</h3><p className="muted small-text">Anyone with this unique link can view this work's status and payment summary.</p>{share||w.shareEnabled?<><div className="share-url">{share||`${window.location.origin}/status/${w.shareToken}`}</div><div className="form-actions"><button className="btn soft" onClick={()=>{navigator.clipboard.writeText(share||`${window.location.origin}/status/${w.shareToken}`)}}><Copy size={15}/> Copy link</button><button className="btn ghost" onClick={disable}>Disable link</button></div></>:<button className="btn soft" onClick={shareLink}><ExternalLink size={16}/> Generate share link</button>}</div></div></div><div className="section-card history-card"><h2>Progress history</h2>{w.updates?.length?w.updates.slice().reverse().map(u=><div className="history-row" key={u._id}><div className="history-dot"/><div><div className="history-top"><b>{date(u.date)}</b><Status value={u.status}/></div><p><b>Completed:</b> {u.completed||'—'}</p><p><b>Remaining:</b> {u.remaining||'—'}</p></div></div>):<p className="muted">No progress updates yet.</p>}</div></>}
+</>}
 function Payments(){const[rows,setRows]=useState([]);useEffect(()=>{api('/works').then(ws=>setRows(ws.flatMap(w=>(w.payments||[]).map(p=>({...p,workName:w.name,customer:w.customer?.name}))).sort((a,b)=>new Date(b.date)-new Date(a.date))))},[]);return <><PageHead eyebrow="FINANCIALS" title="Payments" desc="A combined view of all advances and additional payments."/><div className="section-card"><div className="table-wrap"><table><thead><tr><th>DATE</th><th>WORK / CUSTOMER</th><th>TYPE</th><th>DESCRIPTION</th><th>AMOUNT</th></tr></thead><tbody>{rows.map(p=><tr key={p._id}><td>{date(p.date)}</td><td><b>{p.workName}</b><small>{p.customer}</small></td><td><span className="type-pill">{p.type}</span></td><td>{p.description||'—'}</td><td className="positive">{money(p.amount)}</td></tr>)}</tbody></table>{!rows.length&&<div className="empty">No payments have been recorded.</div>}</div></div></>}
 
 function Reports() {
