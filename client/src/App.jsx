@@ -1151,6 +1151,7 @@ function Works()
 New work</Link>}/>
 <div className="section-card"><div className="toolbar"><div className="search-box"><Search size={17}/><input placeholder="Search work or customer…" value={q} onChange={e=>setQ(e.target.value)}/></div><span className="muted small-text">{rows.length} total</span></div><WorkTable rows={rows.filter(w=>(w.name+' '+(w.customer?.name||'')).toLowerCase().includes(q.toLowerCase()))}/></div></>}
 function WorkDetails(){
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
 const [saving, setSaving] = useState(false);
 const [tab, setTab] = useState('payments');
@@ -1239,6 +1240,24 @@ async function saveWork(e) {
   } finally {
     setSaving(false);
   }
+}async function deleteWork() {
+  const confirmed = window.confirm(
+    `Are you sure you want to delete "${w.name}"? This will also delete its payment and progress history.`
+  );
+
+  if (!confirmed) return;
+
+  try {
+    await api(`/works/${id}`, {
+      method: 'DELETE'
+    });
+
+    alert('Work deleted successfully!');
+    navigate('/works');
+
+  } catch (error) {
+    setErr(error.message);
+  }
 }
 async function shareLink(){try{const d=await api(`/works/${id}/share`,{method:'POST'});setShare(d.shareUrl);await copyText(d.shareUrl,'page');load()}catch(e){setErr(e.message)}}
 async function copyText(t,k){try{await navigator.clipboard.writeText(t);setCopied(k);setTimeout(()=>setCopied(''),1800)}catch(e){}}
@@ -1257,6 +1276,15 @@ const pageUrl=share||(w.shareEnabled&&w.shareToken?`${window.location.origin}/st
         <Edit3 size={16} />
         Edit Work
       </button>
+
+      <button
+  className="btn ghost danger-text"
+  type="button"
+  onClick={deleteWork}
+>
+  <Trash2 size={16} />
+  Delete Work
+</button>
 
       <Link className="btn ghost" to="/works">
         ← All works
